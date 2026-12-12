@@ -27,24 +27,40 @@ jobs:
       - name: Extract ZIP and Build Android APK
         run: |
           mkdir -p workdir
-          ZIP_FILE=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+          ZIP_FILE=$(find . -maxdepth 3 -iname "*.zip" -not -path "./.git/*" | head -n 1)
           if [ -n "$ZIP_FILE" ]; then
+            echo "Extracting $ZIP_FILE..."
             unzip -o "$ZIP_FILE" -d workdir
           else
             cp -r . workdir/
+            rm -rf workdir/.git workdir/.github workdir/workdir
           fi
 
           PKG_PATH=$(find workdir -name "package.json" -not -path "*/node_modules/*" | head -n 1)
-          APP_DIR=$(dirname "$PKG_PATH")
-          echo "Building app in: $APP_DIR"
-          cd "$APP_DIR"
+          HTML_PATH=$(find workdir -name "index.html" -not -path "*/node_modules/*" | head -n 1)
 
-          npm install --legacy-peer-deps
-          npm run build
-
-          WEB_DIR="dist"
-          if [ -d "build" ] && [ ! -d "dist" ]; then
-            WEB_DIR="build"
+          if [ -n "$PKG_PATH" ]; then
+            APP_DIR=$(dirname "$PKG_PATH")
+            echo "Found package.json in: $APP_DIR"
+            cd "$APP_DIR"
+            npm install --legacy-peer-deps
+            npm run build
+            WEB_DIR="dist"
+            if [ -d "build" ] && [ ! -d "dist" ]; then
+              WEB_DIR="build"
+            fi
+          elif [ -n "$HTML_PATH" ]; then
+            APP_DIR=$(dirname "$HTML_PATH")
+            echo "Found static index.html in: $APP_DIR"
+            cd "$APP_DIR"
+            mkdir -p /tmp/www_out
+            cp -r ./* /tmp/www_out/
+            mv /tmp/www_out ./www
+            npm init -y
+            WEB_DIR="www"
+          else
+            echo "ERROR: Repository mein .zip file ya project files nahi mili! Pehle Google AI Studio wali .zip file upload karein."
+            exit 1
           fi
 
           npm install --legacy-peer-deps @capacitor/core@^6.1.0 @capacitor/cli@^6.1.0 @capacitor/android@^6.1.0
